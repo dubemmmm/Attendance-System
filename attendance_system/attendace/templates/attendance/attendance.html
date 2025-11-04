@@ -1,142 +1,424 @@
 <!DOCTYPE html>
 <html lang="en">
-    {% load static %}
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
-        <link rel="stylesheet" href="{% static 'attendace/css/course_details.css' %}">
-        <title>Course Details</title>  
-        <style>
-            body, html {
-                height: 100%;
-                margin: 0;
-                display: flex;
-                justify-content: center;
-                align-items: center;
-                background-color: #f0f0f0;
-            }
-            .container {
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                text-align: center;
-            }
-            .enroll-button {
-                margin: 5px;
-            }
-            .mt-3 {
-                margin-top: 15px;
-            }
-        </style>
-    </head>
-    <body>
-        <div class="container">
-            <video autoplay="true" id="video-element" style="width: 100%; max-width: 500px;"></video>
-            <h2 id="courseIdValue" style="display: none;">{{ course_id }}</h2>
-            <h1>{{ course_id }}</h1>
-            <div id="img-element"></div>
-            <div class="mt-3">
-                <button class="enroll-button" id="capture-btn">Take Photo</button>
-                <button class="enroll-button" id="reload-btn">Reload</button>
-                <form action="{% url 'attendace:finish-attendance' course_id=course_id %}" method="POST">
+{% load static %}
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Mark your attendance using facial recognition - secure, fast, and contactless">
+
+    <title>Mark Attendance - {{ course.course_title }}</title>
+
+    <!-- Design System CSS -->
+    <link rel="stylesheet" href="{% static 'accounts/css/design-system.css' %}">
+    <link rel="stylesheet" href="{% static 'attendace/css/camera-interface.css' %}">
+
+    <!-- jQuery (for AJAX compatibility with existing backend) -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+    <!-- Skip Link for Accessibility -->
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+
+    <!-- Screen Reader Announcements -->
+    <div id="sr-announcements" role="status" aria-live="polite" aria-atomic="true" class="visually-hidden"></div>
+
+    <main id="main-content" role="main">
+        <div class="container" style="max-width: 900px; padding-top: var(--space-8); padding-bottom: var(--space-8);">
+
+            <!-- Header -->
+            <header style="text-align: center; margin-bottom: var(--space-8);">
+                <h1 style="margin-bottom: var(--space-3);">Mark Your Attendance</h1>
+                <p class="text-secondary" style="font-size: var(--font-size-lg);">
+                    <strong>{{ course.course_title }}</strong> ({{ course.course_code }})
+                </p>
+                <p class="text-secondary" style="font-size: var(--font-size-sm);">
+                    Position your face in the frame and capture your photo when ready
+                </p>
+            </header>
+
+            <!-- Main Camera Interface -->
+            <div class="camera-wrapper">
+                <!-- Camera Container -->
+                <div class="camera-container" id="cameraContainer">
+                    <!-- Loading State (shown initially) -->
+                    <div class="camera-loading" id="cameraLoading">
+                        <div class="camera-loading-spinner"></div>
+                        <p class="camera-loading-text">Initializing camera...</p>
+                    </div>
+
+                    <!-- Video Element (hidden initially) -->
+                    <video id="videoElement" class="camera-video mirrored" autoplay playsinline style="display: none;"></video>
+
+                    <!-- Canvas for fallback capture -->
+                    <canvas id="canvasElement" style="display: none;"></canvas>
+
+                    <!-- Face Detection Overlay -->
+                    <svg class="camera-overlay" id="cameraOverlay" style="display: none;">
+                        <ellipse cx="50%" cy="50%" rx="120" ry="160" class="face-guide" />
+                        <rect id="faceBox" class="face-box" data-hidden="true" x="0" y="0" width="0" height="0" />
+                    </svg>
+
+                    <!-- Real-time Feedback -->
+                    <div class="camera-feedback" id="cameraFeedback" style="display: none;">
+                        <!-- Populated by JavaScript -->
+                    </div>
+
+                    <!-- Instructions -->
+                    <div class="camera-instructions" id="cameraInstructions" style="display: none;">
+                        Position your face in the oval guide
+                    </div>
+
+                    <!-- Camera Controls -->
+                    <div class="camera-controls" id="cameraControls" style="display: none;">
+                        <button
+                            type="button"
+                            class="btn-capture"
+                            id="captureBtn"
+                            disabled
+                            aria-label="Capture photo - Not ready yet"
+                        >
+                        </button>
+                    </div>
+
+                    <!-- Flash Effect -->
+                    <div class="camera-flash" id="cameraFlash"></div>
+                </div>
+
+                <!-- Privacy Notice -->
+                <div class="camera-privacy-notice">
+                    <svg class="privacy-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                    </svg>
+                    <div class="privacy-text">
+                        <strong>Your privacy is protected:</strong>
+                        Your photo is used only for attendance verification and is processed securely.
+                        The original image is deleted immediately after processing.
+                    </div>
+                </div>
+
+                <!-- Tips Panel -->
+                <div class="camera-info">
+                    <div class="camera-tips">
+                        <h2 class="camera-tips-title">
+                            <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                            </svg>
+                            Tips for Best Results
+                        </h2>
+                        <div class="camera-tips-list">
+                            <div class="tip-item">
+                                <svg class="tip-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                          d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <p class="tip-text">
+                                    <strong>Good lighting:</strong> Face a window or light source. Avoid backlighting or shadows on your face.
+                                </p>
+                            </div>
+                            <div class="tip-item">
+                                <svg class="tip-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                          d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <p class="tip-text">
+                                    <strong>Proper distance:</strong> Position yourself so your face fills the oval guide comfortably.
+                                </p>
+                            </div>
+                            <div class="tip-item">
+                                <svg class="tip-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                          d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <p class="tip-text">
+                                    <strong>Look at camera:</strong> Face the camera directly with your eyes visible. Remove sunglasses if wearing any.
+                                </p>
+                            </div>
+                            <div class="tip-item">
+                                <svg class="tip-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                          d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <p class="tip-text">
+                                    <strong>Neutral expression:</strong> A neutral or slight smile works best for recognition accuracy.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Alternative Upload Option -->
+                    <div class="camera-alternative">
+                        <p class="camera-alternative-title">Camera not working?</p>
+                        <div class="file-input-wrapper">
+                            <input
+                                type="file"
+                                id="fileUpload"
+                                accept="image/jpeg,image/png,image/jpg"
+                                aria-label="Upload a photo instead"
+                            />
+                            <label for="fileUpload" class="file-input-label">
+                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                          d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                </svg>
+                                Upload Photo Instead
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Captured Images Preview -->
+            <div id="capturedImages" style="margin-top: var(--space-8); display: none;">
+                <h2 style="text-align: center; margin-bottom: var(--space-4);">Captured Photos</h2>
+                <div id="imageGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-4);"></div>
+            </div>
+
+            <!-- Finish Attendance -->
+            <div style="text-align: center; margin-top: var(--space-8);">
+                <form action="{% url 'attendace:finish-attendance' course_id=course_id %}" method="POST" id="finishForm">
                     {% csrf_token %}
-                    <button type="submit" class="enroll-button">Finish</button>
+                    <button type="submit" class="btn btn-success btn-lg" id="finishBtn" disabled>
+                        <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        Complete Attendance
+                    </button>
                 </form>
+                <p class="text-secondary" style="margin-top: var(--space-3); font-size: var(--font-size-sm);">
+                    Capture at least one photo before completing
+                </p>
+            </div>
+
+            <!-- Back Button -->
+            <div style="text-align: center; margin-top: var(--space-4);">
+                <a href="{% url 'attendace:course-detail' course_id=course_id %}" class="btn btn-ghost">
+                    <svg style="width: 20px; height: 20px;" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                    </svg>
+                    Back to Course
+                </a>
             </div>
         </div>
-    
-<script>
-    const getCookie = (name) => {
-        let cookieValue = null;
-        if (document.cookie && document.cookie !== '') {
-            const cookies = document.cookie.split(';');
-            for (let i = 0; i < cookies.length; i++) {
-                const cookie = cookies[i].trim();
-                if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                    break;
+    </main>
+
+    <!-- Enhanced Camera Script -->
+    <script src="{% static 'attendace/js/camera-enhanced.js' %}"></script>
+
+    <!-- Main Application Script -->
+    <script>
+        // Course and CSRF setup
+        const courseId = "{{ course_id }}";
+        const csrftoken = "{{ csrf_token }}";
+        const classifyUrl = `/attendace/classify/${courseId}/`;
+
+        // Track captured photos
+        let capturedCount = 0;
+        let capturedPhotos = [];
+
+        // Initialize Enhanced Camera
+        document.addEventListener('DOMContentLoaded', function() {
+            const camera = new EnhancedCamera({
+                videoElement: document.getElementById('videoElement'),
+                canvasElement: document.getElementById('canvasElement'),
+                feedbackContainer: document.getElementById('cameraFeedback'),
+                captureButton: document.getElementById('captureBtn'),
+
+                onCapture: async function(base64Image, blob) {
+                    // Send to backend for classification
+                    await processCapture(base64Image);
+                },
+
+                onError: function(error) {
+                    console.error('Camera error:', error);
+                    showError('Camera initialization failed. Please try uploading a photo instead.');
                 }
+            });
+
+            // Hide loading, show camera UI once initialized
+            setTimeout(() => {
+                const loading = document.getElementById('cameraLoading');
+                const video = document.getElementById('videoElement');
+                const overlay = document.getElementById('cameraOverlay');
+                const feedback = document.getElementById('cameraFeedback');
+                const instructions = document.getElementById('cameraInstructions');
+                const controls = document.getElementById('cameraControls');
+
+                if (loading) loading.style.display = 'none';
+                if (video) video.style.display = 'block';
+                if (overlay) overlay.style.display = 'block';
+                if (feedback) feedback.style.display = 'block';
+                if (instructions) instructions.style.display = 'block';
+                if (controls) controls.style.display = 'flex';
+            }, 1000);
+
+            // File upload alternative
+            const fileUpload = document.getElementById('fileUpload');
+            if (fileUpload) {
+                fileUpload.addEventListener('change', handleFileUpload);
+            }
+        });
+
+        // Process captured image
+        async function processCapture(base64Image) {
+            showLoadingState();
+
+            const formData = new FormData();
+            formData.append('csrfmiddlewaretoken', csrftoken);
+            formData.append('photo', base64Image);
+
+            try {
+                const response = await $.ajax({
+                    type: 'POST',
+                    url: classifyUrl,
+                    data: formData,
+                    processData: false,
+                    contentType: false
+                });
+
+                console.log('Classification response:', response);
+
+                // Add to captured photos
+                capturedCount++;
+                capturedPhotos.push({
+                    base64: base64Image,
+                    timestamp: new Date().toISOString(),
+                    result: response
+                });
+
+                // Show success
+                showSuccessMessage('Photo captured successfully!');
+
+                // Display captured image
+                displayCapturedImage(base64Image, capturedCount);
+
+                // Enable finish button
+                const finishBtn = document.getElementById('finishBtn');
+                if (finishBtn) {
+                    finishBtn.disabled = false;
+                }
+
+                // Re-enable capture button
+                const captureBtn = document.getElementById('captureBtn');
+                if (captureBtn) {
+                    captureBtn.disabled = false;
+                }
+
+                hideLoadingState();
+
+            } catch (error) {
+                console.error('Classification error:', error);
+                showError('Failed to process photo. Please try again.');
+                hideLoadingState();
             }
         }
-        return cookieValue;
-    }
-    const courseId = document.getElementById('courseIdValue').textContent.trim();
-    const csrftoken = getCookie('csrftoken');
-    const video = document.getElementById('video-element')
-    const image = document.getElementById('img-element')
-    const captureBtn = document.getElementById('capture-btn')
-    const reloadBtn = document.getElementById('reload-btn')
-    const url = `/attendace/classify/${courseId}/`;
-    //const endBtn = document.getElementById('end-btn')
 
-    reloadBtn.addEventListener('click', () => {
-        window.location.reload()
-    })
+        // Handle file upload
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
 
-   /* endBtn.addEventListener('click', () => {
-            video.srcObject = null;
-        
-        
-    })*/
+            // Validate file type
+            if (!['image/jpeg', 'image/jpg', 'image/png'].includes(file.type)) {
+                showError('Please upload a JPEG or PNG image.');
+                return;
+            }
 
-    if (navigator.mediaDevices.getUserMedia){
-        navigator.mediaDevices.getUserMedia({video:true})
-        .then((stream) => {
-            video.srcObject = stream
-            const {height, width} = stream.getTracks()[0].getSettings()
+            // Validate file size (max 5MB)
+            if (file.size > 5 * 1024 * 1024) {
+                showError('Image is too large. Please upload an image smaller than 5MB.');
+                return;
+            }
 
-            captureBtn.addEventListener('click', e=> {
-                captureBtn.classList.add('not-visible')
-                const track = stream.getVideoTracks()[0]
-                const imageCapture = new ImageCapture(track)
-                console.log(imageCapture)
-                imageCapture.takePhoto().then(blob => {
-                    console.log("took photo:", blob)
-                    const img = new Image(width, height)
-                    img.src = URL.createObjectURL(blob)
-                    image.append(img)
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const base64Image = e.target.result;
+                processCapture(base64Image);
+            };
+            reader.readAsDataURL(file);
+        }
 
-                    video.classList.add('not-visible')
+        // Display captured image in grid
+        function displayCapturedImage(base64, count) {
+            const gridContainer = document.getElementById('imageGrid');
+            const imagesSection = document.getElementById('capturedImages');
 
-                    const reader = new FileReader()
+            if (imagesSection) {
+                imagesSection.style.display = 'block';
+            }
 
-                    reader.readAsDataURL(blob)
-                    reader.onloadend = () => {
-                        const base64data = reader.result
-                        console.log(base64data)
-                        const fd = new FormData()
-                        fd.append('csrfmiddlewaretoken', csrftoken)
-                        fd.append('photo', base64data)
-                        
-                        
-                        $.ajax({
-                            
-                            type: 'POST',
-                            url: url,
-                            enctype: 'multipart/form-data',
-                            data: fd,
-                            processData: false,
-                            contentType: false,
-                            success: (resp) => {
-                                console.log(resp)
-                                
-                            },
-                            error: (resp) => {
-                                console.log(resp)
-                            }
-                        })
-                    }
-                })
-            })
-        })
-    }
-</script>
-<style>
-    .not-visible{
-        display:none;
-    }
-</style>
+            if (gridContainer) {
+                const imageCard = document.createElement('div');
+                imageCard.className = 'card';
+                imageCard.innerHTML = `
+                    <img src="${base64}" alt="Captured photo ${count}" style="width: 100%; height: 150px; object-fit: cover; border-radius: var(--radius-md);">
+                    <p style="margin-top: var(--space-2); text-align: center; font-size: var(--font-size-sm); color: var(--color-text-secondary);">
+                        Photo ${count}
+                    </p>
+                `;
+                gridContainer.appendChild(imageCard);
+            }
+        }
+
+        // UI Feedback Functions
+        function showLoadingState() {
+            const captureBtn = document.getElementById('captureBtn');
+            if (captureBtn) {
+                captureBtn.setAttribute('aria-busy', 'true');
+                captureBtn.disabled = true;
+            }
+        }
+
+        function hideLoadingState() {
+            const captureBtn = document.getElementById('captureBtn');
+            if (captureBtn) {
+                captureBtn.setAttribute('aria-busy', 'false');
+            }
+        }
+
+        function showSuccessMessage(message) {
+            announceToScreenReader(message);
+
+            // Show toast notification
+            const toast = document.createElement('div');
+            toast.className = 'toast toast-success';
+            toast.setAttribute('role', 'status');
+            toast.setAttribute('aria-live', 'polite');
+            toast.innerHTML = `
+                <svg class="alert-icon" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                </svg>
+                <span>${message}</span>
+            `;
+
+            document.body.appendChild(toast);
+
+            setTimeout(() => {
+                toast.remove();
+            }, 3000);
+        }
+
+        function showError(message) {
+            announceToScreenReader('Error: ' + message);
+
+            alert(message); // Simple fallback for now
+
+            // Re-enable button
+            const captureBtn = document.getElementById('captureBtn');
+            if (captureBtn) {
+                captureBtn.disabled = false;
+                captureBtn.setAttribute('aria-busy', 'false');
+            }
+        }
+
+        function announceToScreenReader(message) {
+            const srRegion = document.getElementById('sr-announcements');
+            if (srRegion) {
+                srRegion.textContent = message;
+            }
+        }
+    </script>
 </body>
 </html>

@@ -1,0 +1,717 @@
+/**
+ * Enhanced Camera Interface
+ * Provides real-time feedback, guidance, and accessibility for facial recognition
+ */
+
+/* ============================================================================
+   CAMERA CONTAINER
+   ========================================================================== */
+
+.camera-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto;
+    background: var(--color-neutral-900);
+    border-radius: var(--radius-xl);
+    overflow: hidden;
+    box-shadow: var(--shadow-xl);
+}
+
+.camera-container {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--color-neutral-800);
+}
+
+.camera-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.camera-video.mirrored {
+    transform: scaleX(-1);
+}
+
+/* ============================================================================
+   FACE DETECTION OVERLAY
+   ========================================================================== */
+
+.camera-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 10;
+}
+
+/* Face guide oval */
+.face-guide {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.5);
+    stroke-width: 2;
+    stroke-dasharray: 10, 5;
+    animation: rotate 20s linear infinite;
+}
+
+@keyframes rotate {
+    from {
+        stroke-dashoffset: 0;
+    }
+    to {
+        stroke-dashoffset: 100;
+    }
+}
+
+/* Face detection box */
+.face-box {
+    fill: none;
+    stroke: var(--color-success);
+    stroke-width: 3;
+    transition: all 0.2s ease;
+    rx: 8;
+}
+
+.face-box.warning {
+    stroke: var(--color-warning);
+}
+
+.face-box.error {
+    stroke: var(--color-error);
+}
+
+.face-box[data-hidden="true"] {
+    opacity: 0;
+}
+
+/* ============================================================================
+   REAL-TIME FEEDBACK PANEL
+   ========================================================================== */
+
+.camera-feedback {
+    position: absolute;
+    top: var(--space-4);
+    left: var(--space-4);
+    right: var(--space-4);
+    background: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(10px);
+    border-radius: var(--radius-lg);
+    padding: var(--space-4);
+    z-index: 20;
+}
+
+.feedback-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) 0;
+    color: white;
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    opacity: 0.7;
+    transition: opacity var(--transition-base);
+}
+
+.feedback-item[data-status="good"] {
+    opacity: 1;
+    color: var(--color-success);
+}
+
+.feedback-item[data-status="warning"] {
+    opacity: 1;
+    color: var(--color-warning);
+}
+
+.feedback-item[data-status="error"] {
+    opacity: 1;
+    color: var(--color-error);
+}
+
+.feedback-icon {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+}
+
+.feedback-icon.check-circle {
+    fill: var(--color-success);
+}
+
+.feedback-icon.warning-circle {
+    fill: var(--color-warning);
+}
+
+.feedback-icon.error-circle {
+    fill: var(--color-error);
+}
+
+.feedback-icon.pending {
+    fill: var(--color-neutral-400);
+}
+
+/* ============================================================================
+   CAMERA INSTRUCTIONS
+   ========================================================================== */
+
+.camera-instructions {
+    position: absolute;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(10px);
+    color: white;
+    padding: var(--space-3) var(--space-5);
+    border-radius: var(--radius-full);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    text-align: center;
+    max-width: 80%;
+    z-index: 20;
+    animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.7;
+    }
+}
+
+.camera-instructions.success {
+    background: rgba(5, 150, 105, 0.9);
+    animation: none;
+}
+
+.camera-instructions.error {
+    background: rgba(220, 38, 38, 0.9);
+    animation: none;
+}
+
+/* ============================================================================
+   CAMERA CONTROLS
+   ========================================================================== */
+
+.camera-controls {
+    position: absolute;
+    bottom: var(--space-6);
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: var(--space-4);
+    z-index: 20;
+}
+
+.btn-capture {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: white;
+    border: 4px solid var(--color-primary);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    cursor: pointer;
+    transition: all var(--transition-base);
+    position: relative;
+    padding: 0;
+}
+
+.btn-capture:hover:not(:disabled) {
+    transform: scale(1.1);
+    box-shadow: 0 6px 25px rgba(0, 0, 0, 0.4);
+}
+
+.btn-capture:active:not(:disabled) {
+    transform: scale(0.95);
+}
+
+.btn-capture:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    border-color: var(--color-neutral-400);
+}
+
+.btn-capture::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 48px;
+    height: 48px;
+    background: var(--color-primary);
+    border-radius: 50%;
+    transition: all var(--transition-base);
+}
+
+.btn-capture:hover:not(:disabled)::after {
+    width: 52px;
+    height: 52px;
+}
+
+.btn-capture:disabled::after {
+    background: var(--color-neutral-400);
+}
+
+/* Capture flash animation */
+.camera-flash {
+    position: absolute;
+    inset: 0;
+    background: white;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 30;
+}
+
+.camera-flash.active {
+    animation: flash 0.3s ease-out;
+}
+
+@keyframes flash {
+    0% {
+        opacity: 0;
+    }
+    50% {
+        opacity: 0.8;
+    }
+    100% {
+        opacity: 0;
+    }
+}
+
+/* Secondary controls */
+.btn-camera-secondary {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.9);
+    border: none;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
+    cursor: pointer;
+    transition: all var(--transition-base);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+
+.btn-camera-secondary:hover {
+    background: white;
+    transform: scale(1.05);
+}
+
+.btn-camera-secondary svg {
+    width: 24px;
+    height: 24px;
+}
+
+/* ============================================================================
+   CAMERA PERMISSION STATE
+   ========================================================================== */
+
+.camera-permission {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-8);
+    text-align: center;
+    min-height: 480px;
+}
+
+.camera-permission-icon {
+    width: 80px;
+    height: 80px;
+    color: var(--color-primary);
+    margin-bottom: var(--space-6);
+}
+
+.camera-permission-title {
+    font-size: var(--font-size-2xl);
+    font-weight: var(--font-weight-bold);
+    margin-bottom: var(--space-3);
+    color: var(--color-text-primary);
+}
+
+.camera-permission-description {
+    font-size: var(--font-size-base);
+    color: var(--color-text-secondary);
+    max-width: 400px;
+    margin-bottom: var(--space-6);
+    line-height: var(--line-height-relaxed);
+}
+
+.camera-permission-steps {
+    background: var(--color-surface);
+    border-radius: var(--radius-lg);
+    padding: var(--space-5);
+    margin-bottom: var(--space-6);
+    text-align: left;
+    max-width: 400px;
+}
+
+.camera-permission-steps ol {
+    margin-left: var(--space-5);
+    margin-top: var(--space-3);
+}
+
+.camera-permission-steps li {
+    margin-bottom: var(--space-2);
+    color: var(--color-text-secondary);
+}
+
+/* ============================================================================
+   CAMERA ERROR STATE
+   ========================================================================== */
+
+.camera-error {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-8);
+    text-align: center;
+    min-height: 480px;
+    background: var(--color-error-light);
+}
+
+.camera-error-icon {
+    width: 64px;
+    height: 64px;
+    color: var(--color-error);
+    margin-bottom: var(--space-4);
+}
+
+.camera-error-title {
+    font-size: var(--font-size-xl);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-error-dark);
+    margin-bottom: var(--space-3);
+}
+
+.camera-error-message {
+    color: var(--color-text-secondary);
+    margin-bottom: var(--space-6);
+    max-width: 400px;
+}
+
+/* ============================================================================
+   CAMERA LOADING STATE
+   ========================================================================== */
+
+.camera-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-8);
+    min-height: 480px;
+}
+
+.camera-loading-spinner {
+    width: 48px;
+    height: 48px;
+    border: 4px solid var(--color-neutral-200);
+    border-top-color: var(--color-primary);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-bottom: var(--space-4);
+}
+
+.camera-loading-text {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-base);
+}
+
+/* ============================================================================
+   PREVIEW STATE
+   ========================================================================== */
+
+.camera-preview {
+    position: relative;
+}
+
+.camera-preview-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.camera-preview-actions {
+    position: absolute;
+    bottom: var(--space-6);
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: var(--space-4);
+    z-index: 20;
+}
+
+.camera-preview-badge {
+    position: absolute;
+    top: var(--space-4);
+    left: var(--space-4);
+    background: rgba(5, 150, 105, 0.9);
+    color: white;
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-full);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    backdrop-filter: blur(10px);
+}
+
+.camera-preview-badge.processing {
+    background: rgba(37, 99, 235, 0.9);
+}
+
+.camera-preview-badge.error {
+    background: rgba(220, 38, 38, 0.9);
+}
+
+/* ============================================================================
+   CAMERA INFO PANEL
+   ========================================================================== */
+
+.camera-info {
+    padding: var(--space-6);
+    background: var(--color-surface);
+}
+
+.camera-tips {
+    margin-bottom: var(--space-6);
+}
+
+.camera-tips-title {
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-semibold);
+    margin-bottom: var(--space-3);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.camera-tips-list {
+    display: grid;
+    gap: var(--space-3);
+}
+
+.tip-item {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    background: var(--color-background);
+    border-radius: var(--radius-md);
+}
+
+.tip-icon {
+    width: 24px;
+    height: 24px;
+    color: var(--color-primary);
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.tip-text {
+    flex: 1;
+    font-size: var(--font-size-sm);
+    color: var(--color-text-secondary);
+    line-height: var(--line-height-relaxed);
+}
+
+/* ============================================================================
+   PRIVACY NOTICE
+   ========================================================================== */
+
+.camera-privacy-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    background: var(--color-primary-light);
+    border-left: 4px solid var(--color-primary);
+    border-radius: var(--radius-md);
+    margin-top: var(--space-4);
+}
+
+.privacy-icon {
+    width: 24px;
+    height: 24px;
+    color: var(--color-primary);
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.privacy-text {
+    flex: 1;
+    font-size: var(--font-size-sm);
+    color: var(--color-primary-dark);
+    line-height: var(--line-height-relaxed);
+}
+
+.privacy-text strong {
+    font-weight: var(--font-weight-semibold);
+}
+
+/* ============================================================================
+   RESPONSIVE - MOBILE
+   ========================================================================== */
+
+@media (max-width: 767px) {
+    .camera-wrapper {
+        border-radius: 0;
+        max-width: 100%;
+    }
+
+    .camera-container {
+        aspect-ratio: 3 / 4;
+    }
+
+    .camera-feedback {
+        top: var(--space-2);
+        left: var(--space-2);
+        right: var(--space-2);
+        padding: var(--space-3);
+    }
+
+    .feedback-item {
+        font-size: var(--font-size-xs);
+        padding: var(--space-1) 0;
+    }
+
+    .camera-instructions {
+        bottom: 100px;
+        font-size: var(--font-size-xs);
+        padding: var(--space-2) var(--space-4);
+    }
+
+    .camera-info {
+        padding: var(--space-4);
+    }
+
+    .tip-item {
+        padding: var(--space-2);
+    }
+}
+
+/* Landscape mode warning */
+@media (max-height: 500px) and (orientation: landscape) {
+    .camera-landscape-notice {
+        display: flex !important;
+    }
+}
+
+.camera-landscape-notice {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: var(--color-warning-light);
+    color: var(--color-warning-dark);
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-6);
+    text-align: center;
+    z-index: var(--z-modal);
+}
+
+.landscape-icon {
+    width: 64px;
+    height: 64px;
+    margin-bottom: var(--space-4);
+}
+
+/* ============================================================================
+   ACCESSIBILITY ENHANCEMENTS
+   ========================================================================== */
+
+.camera-sr-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+}
+
+/* Announce important changes to screen readers */
+[role="status"][aria-live="polite"] {
+    position: absolute;
+    left: -10000px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+/* ============================================================================
+   ALTERNATIVE UPLOAD OPTION
+   ========================================================================== */
+
+.camera-alternative {
+    padding: var(--space-6);
+    text-align: center;
+    border-top: 1px solid var(--color-border);
+}
+
+.camera-alternative-title {
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-text-secondary);
+    margin-bottom: var(--space-4);
+}
+
+.file-input-wrapper {
+    position: relative;
+    display: inline-block;
+}
+
+.file-input-wrapper input[type="file"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+}
+
+.file-input-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-5);
+    background: var(--color-background);
+    border: 2px solid var(--color-border);
+    border-radius: var(--radius-md);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-text-primary);
+    cursor: pointer;
+    transition: all var(--transition-base);
+}
+
+.file-input-label:hover {
+    border-color: var(--color-primary);
+    background: var(--color-primary-light);
+}
+
+.file-input-label svg {
+    width: 20px;
+    height: 20px;
+}
